@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16
+    container_name: pg-vitest
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: vitest_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_vitest:/var/lib/postgresql/data
+volumes:
+  pgdata_vitest: {}
