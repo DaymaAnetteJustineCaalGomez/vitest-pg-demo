@@ -14,15 +14,17 @@ const pool = new Pool({
   user: process.env.POSTGRES_USER || 'testuser',
   password: process.env.POSTGRES_PASSWORD || 'testpass',
   database: process.env.POSTGRES_DB || 'testdb',
+  ssl: false, // explícito por si acaso
 });
 
-async function waitForDb(maxTries = 30, delayMs = 1000) {
+async function waitForDb(maxTries = 60, delayMs = 1000) {
   for (let i = 1; i <= maxTries; i++) {
     try {
       await pool.query('SELECT 1');
+      console.log('DB is ready ✅');
       return;
     } catch (e) {
-      console.log(`DB not ready (${i}/${maxTries})...`);
+      console.log(`DB not ready (${i}/${maxTries})... code=${e.code || 'n/a'} msg=${e.message}`);
       await new Promise(r => setTimeout(r, delayMs));
     }
   }
@@ -42,3 +44,4 @@ run().catch((e) => {
   console.error('❌ Error inicializando la base:', e);
   process.exit(1);
 });
+
