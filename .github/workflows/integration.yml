@@ -18,12 +18,12 @@ jobs:
           POSTGRES_PASSWORD: testpass
           POSTGRES_DB: testdb
         ports:
-          - 5433:5432        # host:container (el runner usa 5433)
+          - 5433:5432
         options: >-
           --health-cmd="pg_isready -U testuser -d testdb"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=5
+          --health-retries=12   # ~1 min
 
     env:
       POSTGRES_HOST: 127.0.0.1
@@ -46,8 +46,17 @@ jobs:
       - name: Install deps
         run: npm ci
 
-      - name: Wait for Postgres
-        run: sleep 8
+      # Instalamos cliente de Postgres para usar pg_isready desde el runner
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      # Espera activa a que el puerto 5433 responda
+      - name: Wait for Postgres (pg_isready loop)
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5433 -U "$POSTGRES_USER" -d "$POSTGRES_DB" && echo "Postgres is ready" && break
+            echo "Waiting for Postgres ($i/30)..."; sleep 2
+          done
 
       - name: Init DB schema
         run: npm run db:setup

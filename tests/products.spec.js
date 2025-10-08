@@ -1,44 +1,43 @@
-import 'dotenv/config'
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
-import { initDb, resetDb, closeDb } from '../src/db.js'
-import { createProduct, getProducts, countProducts } from '../src/productsRepo.js'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { createProduct, getProducts, clearProducts } from '../src/productsRepo.js';
+import { query, closePool } from '../src/db.js';
+import 'dotenv/config';
 
-describe('Products integration (Postgres + Vitest)', () => {
+describe('Products integration with Postgres', () => {
   beforeAll(async () => {
-    await initDb()
-  })
+    await query(`
+      CREATE TABLE IF NOT EXISTS products (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        price NUMERIC(10,2) NOT NULL CHECK (price >= 0),
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+      );
+    `);
+  });
 
   beforeEach(async () => {
-    await resetDb()
-  })
+    await clearProducts();
+  });
 
   afterAll(async () => {
-    await closeDb()
-  })
+    await closePool();
+  });
 
-  it('createProduct inserts and returns a product with id and fields', async () => {
-    const p = await createProduct({ name: 'Laptop', price: 999.99 })
-    expect(p).toHaveProperty('id')
-    expect(typeof p.id).toBe('number')
-    expect(p.name).toBe('Laptop')
-    expect(p.price).toBeCloseTo(999.99, 2)
-    expect(new Date(p.created_at).toString()).not.toBe('Invalid Date')
-  })
+  it('inserta y retorna un producto', async () => {
+    const p = await createProduct('Mouse', 99.99);
+    expect(p.id).toBeGreaterThan(0);
+    expect(p.name).toBe('Mouse');
+    expect(Number(p.price)).toBe(99.99);
+  });
 
-  it('getProducts returns array with the right shape', async () => {
-    await createProduct({ name: 'Mouse', price: 15.5 })
-    await createProduct({ name: 'Keyboard', price: 35 })
-    const list = await getProducts()
-    expect(Array.isArray(list)).toBe(true)
-    expect(list.length).toBe(2)
-    expect(list[0]).toMatchObject({ id: expect.any(Number), name: expect.any(String), price: expect.any(Number) })
-  })
+  it('lista productos después de insertar', async () => {
+    await createProduct('Teclado', 150);
+    const list = await getProducts();
+    expect(list.length).toBe(1);
+    expect(list[0].name).toBe('Teclado');
+  });
 
-  it('countProducts reflects DB changes', async () => {
-    const c0 = await countProducts()
-    expect(c0).toBe(0)
-    await createProduct({ name: 'USB-C Cable', price: 9.9 })
-    const c1 = await countProducts()
-    expect(c1).toBe(1)
-  })
-})
+  it('rechaza precios negativos por CHECK', async () => {
+    await expect(createProduct('Invalido', -5)).rejects.toThrow();
+  });
+});

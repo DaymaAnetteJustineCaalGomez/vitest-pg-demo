@@ -1,29 +1,15 @@
-import { Pool } from 'pg'
-import 'dotenv/config'
+import 'dotenv/config';
+import pg from 'pg';
 
-const connectionString = process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/vitest_db'
+const { Pool } = pg;
 
-export const pool = new Pool({ connectionString })
+export const pool = new Pool({
+  host: process.env.POSTGRES_HOST || '127.0.0.1',
+  port: Number(process.env.POSTGRES_PORT || 5433), // usamos 5433
+  user: process.env.POSTGRES_USER || 'testuser',
+  password: process.env.POSTGRES_PASSWORD || 'testpass',
+  database: process.env.POSTGRES_DB || 'testdb',
+});
 
-export async function initDb() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS products (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL CHECK (char_length(name) > 0),
-      price NUMERIC(10,2) NOT NULL CHECK (price >= 0),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `)
-}
-
-export async function resetDb() {
-  await pool.query('TRUNCATE TABLE products RESTART IDENTITY;')
-}
-
-export async function closeDb() {
-  await pool.end()
-}
-
-export async function query(text, params) {
-  return pool.query(text, params)
-}
+export const query = (text, params) => pool.query(text, params);
+export const closePool = async () => pool.end();
